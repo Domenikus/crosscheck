@@ -1,0 +1,189 @@
+---
+name: dev-workflow
+description: Use for every coding task (features, bug fixes, refactorings, any change to code or tests) - implementation and first review by superpowers, second review by Codex (codex:review). Not for questions, research, config or docs-only tasks.
+---
+
+# Dominik Dev Workflow
+
+Superpowers builds and reviews the change. Codex then does a second, independent review. Claude decides what to do with Codex's findings.
+
+**Use this for every coding task** — any task that changes code or tests (features, bug fixes, refactorings). Not for pure questions, research, code reviews of existing work, config, or docs-only changes. If unsure whether a task counts, ask Dominik.
+
+## Hard rules (apply to every phase)
+
+These override anything a superpowers skill, plan, or subagent template says:
+
+1. **No commits.** Never run `git commit` unless Dominik explicitly asks for it in this session. This includes "checkpoint", "WIP", and per-task commits that superpowers skills (e.g. subagent-driven-development, executing-plans) would normally make.
+2. **No force push.** Never run `git push --force` / `--force-with-lease` unless Dominik explicitly asks. If history needs fixing, offer a forward commit or a new branch instead.
+3. **Subagents are told too.** Every subagent prompt (implementer, reviewer, fixer) must contain this line verbatim:
+   > Do not run `git commit`, `git push`, or any history-rewriting git command. Leave all changes uncommitted in the working tree.
+4. **Repo instructions win.** `CLAUDE.md`, `agent-guidelines/`, and project skills take precedence over superpowers defaults.
+
+If a skill step says "commit", replace it with "leave the change uncommitted and note it in the progress report".
+
+## Phases
+
+| # | Phase | Owner | Skill / command |
+|---|-------|-------|-----------------|
+| 1 | Design | Superpowers | `superpowers:brainstorming` |
+| 2 | Plan | Superpowers | `superpowers:writing-plans` |
+| 3 | Implement | Superpowers | `superpowers:subagent-driven-development` (default) or `superpowers:executing-plans` (if Dominik wants inline) with `superpowers:test-driven-development` |
+| 4 | Superpowers final review | Superpowers | `superpowers:requesting-code-review` on the whole change, findings handled with `superpowers:receiving-code-review` |
+| 5 | Verify | Superpowers | `superpowers:verification-before-completion` |
+| 6 | **Review hand-over** | **Codex** | `codex-companion.mjs review` (same as `/codex:review`) |
+| 7 | Triage Codex findings | Claude | `superpowers:receiving-code-review` |
+| 8 | Fix + re-verify | Superpowers | `superpowers:test-driven-development`, `superpowers:verification-before-completion` |
+| 9 | **Fix check** | **Codex** | `codex-companion.mjs task` (read-only): did Claude really fix the findings? |
+| 10 | Finish | Dominik decides | `superpowers:finishing-a-development-branch` (only if asked) |
+
+Phases 1-5 run exactly as the superpowers skills describe, with the hard rules above plus:
+
+- **Two reviews, in order.** Superpowers reviews first (per-task spec/quality reviews during implementation, then its final whole-change review in phase 4). Fix what it finds. Only then hand over to Codex for a second, independent review. Codex does not replace the superpowers review.
+- If the task is small and Dominik says so, brainstorming/plan may be condensed, but phases 4, 5, 6 and 9 are never skipped (only exception: Codex out of tokens, see below).
+
+## Phase tracking (always visible)
+
+Dominik must always see which phase is running. From the moment this skill starts until phase 10 is done:
+
+1. **Banner.** Start every response with one line:
+   `**▶ dev-workflow · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5` or `· waiting for Codex`.
+   Phase names: 1 Design, 2 Plan, 3 Implement, 4 Superpowers review, 5 Verify, 6 Codex review, 7 Triage, 8 Fix + re-verify, 9 Codex fix check, 10 Finish.
+2. **Status line file.** On every phase change (and when the detail changes, e.g. next task), write the same text to the session's phase file. The session id comes from the SessionStart context line `dev-workflow session id: <id>`:
+   ```bash
+   mkdir -p ~/.claude/dev-workflow && printf '%s\n' "3/10 Implement · task 2/5" > ~/.claude/dev-workflow/phase-<session-id>
+   ```
+   The status line script (`scripts/statusline.sh` of the `dominik` plugin, set as `statusLine` in `~/.claude/settings.json`) shows it at the bottom of the screen. If no session id is in context, skip the file and keep the banner.
+3. **Done.** When phase 10 is finished or Dominik stops the workflow, delete the file (`rm -f ~/.claude/dev-workflow/phase-<session-id>`) and stop printing the banner.
+
+## Exception: Codex is out of tokens
+
+If a Codex run (phase 6 or phase 9) fails because Codex has **no tokens / usage left** — the output or error mentions a usage limit, rate limit, quota, insufficient credits, or HTTP 429 — that Codex phase may be skipped. Nothing else qualifies: not installed, not logged in, timeouts, crashes, or "it takes too long" still mean **stop and tell Dominik**.
+
+When skipping:
+
+1. **Tell Dominik immediately**, in its own clearly visible message, before continuing:
+   > ⚠️ Codex review skipped: Codex is out of tokens (`<exact error line>`). The change has only been reviewed by superpowers. Re-run later with `/codex:review --scope working-tree`.
+2. Do not retry in a loop or wait for the limit to reset. One attempt is enough.
+3. Do not substitute another reviewer as "the Codex review".
+4. Continue with the rest of the workflow: if phase 6 was skipped, phases 7-9 are skipped too (no Codex findings to triage or check). If only phase 9 was skipped, the phase-8 fixes stay in place but have not been checked by Codex.
+5. Repeat the warning in the phase-10 report under **"Not reviewed by Codex"**, with the reason and the re-run command.
+
+
+## Phase 6: Hand over to Codex
+
+`/codex:review` is a user-only slash command (`disable-model-invocation`), so call the plugin's companion script directly. It does the same thing.
+
+**1. Locate the script and check Codex is ready:**
+
+```bash
+export PATH="/opt/homebrew/bin:$PATH"   # Codex CLI is a Homebrew cask; IDE-launched sessions lack this on PATH
+CODEX_COMPANION=$(ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs 2>/dev/null | sort -V | tail -1)
+[ -z "$CODEX_COMPANION" ] && CODEX_COMPANION=~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs
+node "$CODEX_COMPANION" setup --json
+```
+
+If the script is missing or setup says Codex is not ready (CLI missing / not logged in): **stop and tell Dominik** to run `/plugin install codex@openai-codex`, `/codex:setup`, and `!codex login`. Do not substitute another reviewer silently.
+
+**2. Pick the scope** (look at `git status --short` first):
+
+| State | Flags |
+|-------|-------|
+| Implementation is uncommitted (the normal case, since we don't auto-commit) | `--scope working-tree` |
+| Implementation is committed on a feature branch | `--base <main branch>` (the branch PRs target in this repo, see CLAUDE.md or the git status) |
+
+If the working tree contains unrelated changes that were there before the task, tell Dominik before the review: they will be reviewed too.
+
+**3. Run it in the background** (reviews take minutes):
+
+```
+Bash({
+  command: `node "$CODEX_COMPANION" review --wait --scope working-tree`,
+  description: "Codex review of the implementation",
+  run_in_background: true,
+  timeout: 1800000
+})
+```
+
+Re-declare the `PATH` export and `CODEX_COMPANION` from step 1 in the same command (shell state does not persist between calls). Wait for the completion notification; do not poll. If you need it later: `node "$CODEX_COMPANION" status` / `result`.
+
+**Optional: adversarial review.** Only if Dominik asks for a design challenge, additionally run `adversarial-review` with the same scope flags plus focus text, e.g. `... adversarial-review --wait --scope working-tree challenge the retry and error handling design`.
+
+**4. Show Dominik the Codex output verbatim** (all findings, file:line references unchanged) before acting on it.
+
+## Phase 7: Triage the Codex findings
+
+Use `superpowers:receiving-code-review`. Codex is an external reviewer, not an authority. For **each** finding:
+
+1. Read the cited code and verify the claim.
+2. Classify: **confirmed** (real bug / guideline violation), **disputed** (wrong, with technical reason), or **out of scope** (pre-existing or unrelated).
+3. Present the triage as a table: finding, verdict, reason, planned action.
+
+Fix confirmed findings directly when they are clearly in scope. Ask Dominik before acting on anything that changes the design or touches files outside the task.
+
+## Phase 8: Fix and re-verify
+
+- Fix via TDD (failing test first where the finding is testable).
+- Re-run `superpowers:verification-before-completion` — fresh test/lint output, not memory.
+- Keep a list per finding: what was changed (files, tests added) or why it was disputed. Phase 9 needs it.
+
+## Phase 9: Codex checks the fixes
+
+Codex verifies that the confirmed findings are actually fixed and that the fixes did not break anything. Skip only if phase 7 confirmed zero findings **and** nothing was changed in phase 8.
+
+Use the companion `task` command **without `--write`** (it then runs in a read-only sandbox — Codex must not edit code). Run it in the background like phase 6, re-declaring the `PATH` export and `CODEX_COMPANION` from phase 6 step 1:
+
+```bash
+node "$CODEX_COMPANION" task --fresh "$(cat <<'EOF'
+Read-only fix verification. Do not modify any files.
+
+A previous Codex code review of the working-tree changes in this repository
+reported the findings below. Claude has since worked on them. For EACH item below, inspect the current code and answer:
+FIXED / NOT FIXED / PARTIALLY FIXED, with file:line evidence.
+For disputed items, say whether you accept Claude's reasoning (ACCEPTED / REJECTED + why).
+Finally, list any NEW problems introduced by the fixes (regressions, missing tests).
+
+Confirmed findings and what Claude changed:
+1. <finding as Codex reported it> -> <what was changed, files, tests>
+2. ...
+
+Disputed / out-of-scope findings and Claude's reasoning:
+1. <finding> -> <reason>
+EOF
+)"
+```
+
+Fill in the lists from phase 7/8 — every finding Codex reported must appear in exactly one list. Show Dominik Codex's answer verbatim.
+
+Then:
+
+| Codex says | Action |
+|------------|--------|
+| All FIXED, disputes ACCEPTED, no new problems | Go to phase 10 |
+| NOT FIXED / PARTIALLY FIXED / new problem | Verify the claim (same rigor as phase 7), fix confirmed ones, re-verify, run phase 9 **once more** |
+| Dispute REJECTED | Re-check the code; fix if Codex is right, otherwise leave it for Dominik to decide |
+
+Maximum two phase-9 rounds. After that, stop and report the open items to Dominik instead of looping.
+
+## Phase 10: Finish
+
+Report: what was built, verification evidence, superpowers review findings and how they were handled, Codex findings with their verdicts, Codex fix-check result per finding (or a **"Not reviewed by Codex"** section if a Codex phase was skipped for lack of tokens), what was fixed, what is left open. Then ask Dominik whether to commit / push / open a PR — use `superpowers:finishing-a-development-branch` (or the repo's own ticket-runner skill) only after Dominik says so.
+
+## Common mistakes
+
+| Mistake | Correct behavior |
+|---------|------------------|
+| Running Codex before tests pass | Phase 5 first; Codex reviews verified code |
+| Skipping the superpowers final review because Codex will review anyway | Both run: superpowers (phase 4) first, then Codex (phase 6) |
+| Handing Codex unfixed superpowers findings | Fix the superpowers findings first so Codex reviews the improved code |
+| Summarizing Codex output away | Show it verbatim, then triage |
+| Applying every Codex suggestion | Verify each one; dispute with reasons |
+| Silently skipping Codex because it isn't installed | Stop and tell Dominik how to set it up |
+| Skipping Codex for any reason other than "out of tokens" | Only the token/usage-limit exception allows skipping |
+| Skipping Codex for lack of tokens without telling Dominik | Warn immediately and again in the final report |
+| Committing to give Codex a clean branch diff | Use `--scope working-tree` instead |
+| Letting a superpowers skill commit per task | Hard rule 1: leave changes uncommitted |
+| Subagent prompt without the no-commit line | Hard rule 3: paste the line verbatim into every subagent prompt |
+| Endless review/fix loops | Max two fix-check rounds, then report |
+| Declaring findings fixed without the Codex fix check | Phase 9 confirms it; Claude's own claim is not enough |
+| Running the fix check with `--write` | Always without `--write`; Codex only checks, Claude fixes |
+| Dropping disputed findings from the fix-check prompt | List every Codex finding, fixed or disputed |

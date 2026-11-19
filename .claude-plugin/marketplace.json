@@ -1,0 +1,14 @@
+{
+  "name": "dominik-local",
+  "owner": {
+    "name": "Dominik Süssenbach"
+  },
+  "plugins": [
+    {
+      "name": "dominik",
+      "source": "./dominik",
+      "description": "Dominik's dev workflow: superpowers + Codex review, phase status line, superpowers session hook override"
+    }
+  ],
+  "description": "Dominik's personal Claude Code plugins"
+}
