@@ -1,7 +1,7 @@
 {
   "name": "crosscheck",
   "owner": {
-    "name": "Dominik Süssenbach"
+    "name": "crosscheck"
   },
   "plugins": [
     {
@@ -10,5 +10,5 @@
       "description": "Superpowers builds and reviews every code change, Codex reviews it a second time and checks the fixes; phase shown in the status line"
     }
   ],
-  "description": "Crosscheck: superpowers builds and reviews every code change, Codex reviews it a second time"
+  "description": "crosscheck: a two-reviewer development workflow for Claude Code"
 }
