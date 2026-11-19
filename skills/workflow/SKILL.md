@@ -49,7 +49,13 @@ Phases 1-5 run exactly as the superpowers skills describe, with the hard rules a
 
 ## Phase tracking (always visible)
 
-The user must always see which phase is running. From the moment this skill starts until phase 10 is done:
+The user must always see that this skill is running, in which version, and which phase is running.
+
+0. **Announce.** The first line of the first response after this skill is loaded is:
+   `**🔁 Using crosscheck:workflow v<version>**`
+   The version comes from the SessionStart context line `crosscheck version: <version>`. If that line is missing, read it from the plugin manifest two folders above this skill's base directory: `jq -r .version "<base directory>/../../.claude-plugin/plugin.json"`. If that fails too, write `version unknown`. The phase banner (1) follows on the next line.
+
+From the moment this skill starts until phase 10 is done:
 
 1. **Banner.** Start every response with one line:
    `**▶ crosscheck · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5` or `· waiting for Codex`.

@@ -17,4 +17,10 @@ Not for pure questions, research, reviews of existing work, config or docs-only 
 [ -n "$session_id" ] && context="$context
 crosscheck session id: $session_id"
 
+# Plugin version from plugin.json (single source of truth), announced when the skill starts.
+plugin_root="${CLAUDE_PLUGIN_ROOT:-${0%/scripts/*}}"
+version=$(jq -r '.version // empty' "$plugin_root/.claude-plugin/plugin.json" 2>/dev/null)
+[ -n "$version" ] && context="$context
+crosscheck version: $version"
+
 jq -n --arg ctx "$context" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
