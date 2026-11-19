@@ -1,9 +1,9 @@
 ---
-name: dev-workflow
+name: workflow
 description: Use for every coding task (features, bug fixes, refactorings, any change to code or tests) - implementation and first review by superpowers, second review by Codex (codex:review). Not for questions, research, config or docs-only tasks.
 ---
 
-# Dominik Dev Workflow
+# Crosscheck Workflow
 
 Superpowers builds and reviews the change. Codex then does a second, independent review. Claude decides what to do with Codex's findings.
 
@@ -46,14 +46,14 @@ Phases 1-5 run exactly as the superpowers skills describe, with the hard rules a
 Dominik must always see which phase is running. From the moment this skill starts until phase 10 is done:
 
 1. **Banner.** Start every response with one line:
-   `**▶ dev-workflow · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5` or `· waiting for Codex`.
+   `**▶ crosscheck · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5` or `· waiting for Codex`.
    Phase names: 1 Design, 2 Plan, 3 Implement, 4 Superpowers review, 5 Verify, 6 Codex review, 7 Triage, 8 Fix + re-verify, 9 Codex fix check, 10 Finish.
-2. **Status line file.** On every phase change (and when the detail changes, e.g. next task), write the same text to the session's phase file. The session id comes from the SessionStart context line `dev-workflow session id: <id>`:
+2. **Status line file.** On every phase change (and when the detail changes, e.g. next task), write the same text to the session's phase file. The session id comes from the SessionStart context line `crosscheck session id: <id>`:
    ```bash
-   mkdir -p ~/.claude/dev-workflow && printf '%s\n' "3/10 Implement · task 2/5" > ~/.claude/dev-workflow/phase-<session-id>
+   mkdir -p ~/.claude/state/crosscheck && printf '%s\n' "3/10 Implement · task 2/5" > ~/.claude/state/crosscheck/phase-<session-id>
    ```
-   The status line script (`scripts/statusline.sh` of the `dominik` plugin, set as `statusLine` in `~/.claude/settings.json`) shows it at the bottom of the screen. If no session id is in context, skip the file and keep the banner.
-3. **Done.** When phase 10 is finished or Dominik stops the workflow, delete the file (`rm -f ~/.claude/dev-workflow/phase-<session-id>`) and stop printing the banner.
+   The status line script (`scripts/statusline.sh` of the `crosscheck` plugin, set as `statusLine` in `~/.claude/settings.json`) shows it at the bottom of the screen. If no session id is in context, skip the file and keep the banner.
+3. **Done.** When phase 10 is finished or Dominik stops the workflow, delete the file (`rm -f ~/.claude/state/crosscheck/phase-<session-id>`) and stop printing the banner.
 
 ## Exception: Codex is out of tokens
 
