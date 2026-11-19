@@ -2,21 +2,23 @@
 
 Claude Code plugin for Dominik's development workflow: superpowers designs, implements and reviews every code change, then Codex reviews it a second time, independently, and checks the fixes. The current workflow phase is shown in the status line.
 
-- **Skill `/crosscheck:workflow`**: every coding task runs through superpowers (design, plan, TDD implementation, review, verification), then a Codex review and a Codex fix check. No commits or force pushes unless asked.
-- **SessionStart hook** (`scripts/session-start.sh`): tells Claude to use the skill for coding tasks, passes the session id for phase tracking, and removes the superpowers plugin's own SessionStart injection whenever a superpowers update restores it (original kept as `hooks.json.orig`).
+- **Skill `/crosscheck:workflow`**: every coding task runs through superpowers (design, plan, TDD implementation, review, verification), then a Codex review and a Codex fix check. Every file the task creates, changes or deletes is staged with `git add` (explicit paths only; pre-existing changes stay unstaged); no commits or force pushes unless asked.
+- **SessionStart hook** (`scripts/session-start.sh`): on every session start, `/clear` and compaction, tells Claude to use the skill for coding tasks (taking precedence over the general rules of `superpowers:using-superpowers`, which superpowers still injects) and passes the session id for phase tracking. Superpowers itself is not modified.
 - **Status line** (`scripts/statusline.sh`): shows `<dir> (<branch>)` and, while the workflow runs, its current phase, read from `~/.claude/state/crosscheck/phase-<session id>`.
 
 ## Install
 
-At the prompt of a Claude Code terminal session:
+At the prompt of a Claude Code terminal session (the first line adds the marketplace of the Codex dependency):
 
 ```
+/plugin marketplace add openai/codex-plugin-cc
 /plugin install crosscheck --marketplace Domenikus/crosscheck
 ```
 
 From a shell:
 
 ```
+claude plugin marketplace add openai/codex-plugin-cc
 claude plugin install crosscheck --marketplace Domenikus/crosscheck
 ```
 
@@ -26,7 +28,8 @@ This repository is private: installing needs read access on GitHub and a git cre
 
 ## Requirements and setup
 
-- Plugins `superpowers@claude-plugins-official` and `codex@openai-codex`, with the Codex CLI logged in (`/codex:setup`).
+- `superpowers@claude-plugins-official` is declared as a dependency in `plugin.json` and installed with crosscheck; it updates with the official marketplace. If superpowers is also enabled on your claude.ai account, that synced copy does not count as the dependency: run `claude plugin install superpowers@claude-plugins-official` once (the local install then takes precedence over the synced one).
+- `codex@openai-codex` is declared as a dependency too. Its marketplace is not built in, so add it before installing crosscheck: `/plugin marketplace add openai/codex-plugin-cc`. Then log in the Codex CLI (`/codex:setup`).
 - Plugins cannot set the status line, so add it to `~/.claude/settings.json`, with the path of the installed plugin:
 
   ```json

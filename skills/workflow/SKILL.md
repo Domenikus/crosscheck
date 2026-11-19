@@ -15,11 +15,17 @@ These override anything a superpowers skill, plan, or subagent template says:
 
 1. **No commits.** Never run `git commit` unless Dominik explicitly asks for it in this session. This includes "checkpoint", "WIP", and per-task commits that superpowers skills (e.g. subagent-driven-development, executing-plans) would normally make.
 2. **No force push.** Never run `git push --force` / `--force-with-lease` unless Dominik explicitly asks. If history needs fixing, offer a forward commit or a new branch instead.
-3. **Subagents are told too.** Every subagent prompt (implementer, reviewer, fixer) must contain this line verbatim:
+3. **Subagents are told too.** Every subagent prompt (implementer, reviewer, fixer) must contain these lines verbatim:
    > Do not run `git commit`, `git push`, or any history-rewriting git command. Leave all changes uncommitted in the working tree.
+   > Do not run `git add` yourself. End your report with the list of every file you created, changed, moved or deleted.
 4. **Repo instructions win.** `CLAUDE.md`, `agent-guidelines/`, and project skills take precedence over superpowers defaults.
+5. **Stage every file the task touches.** Staging is not committing; rule 1 still holds.
+   - **Baseline:** before the first file is changed (start of phase 3, or earlier if design/plan work writes files), save the output of `git status --short`. Paths listed there are pre-existing changes, not part of the task.
+   - **Stage right away:** after each implementation task (phase 3), each fix (phase 8) and any other step that creates, changes, moves or deletes files for the task, run `git add -- <path> ...` for exactly those paths: code, tests, fixtures, migrations, translations, config, docs, plan/spec files the task created. `git add -- <path>` also stages a deletion; for a move, stage both the old and the new path. Subagents report their files (rule 3); the controller stages them.
+   - **Never** stage with `git add -A`, `git add .` or `git commit -a` on the whole tree, never stage a pre-existing change from the baseline, and never `git add -f` an ignored file: if a task file is gitignored, tell Dominik.
+   - **Check before phase 6 and in phase 10:** run `git status --short`. Every task file must show as staged (`A `, `M `, `D `, `R `). A task file still shown as `??` (untracked) or with an unstaged part (` M`, `MM`, `AM`) gets staged now; a path you are unsure about is shown to Dominik instead of staged.
 
-If a skill step says "commit", replace it with "leave the change uncommitted and note it in the progress report".
+If a skill step says "commit", replace it with "stage the change (rule 5), leave it uncommitted, and note it in the progress report".
 
 ## Phases
 
@@ -76,7 +82,7 @@ When skipping:
 **1. Locate the script and check Codex is ready:**
 
 ```bash
-export PATH="/opt/homebrew/bin:$PATH"   # Codex CLI is a Homebrew cask; IDE-launched sessions lack this on PATH
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"   # where the Codex CLI usually lives (Homebrew on Apple Silicon / Intel, user bin); IDE-launched sessions often lack these on PATH
 CODEX_COMPANION=$(ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs 2>/dev/null | sort -V | tail -1)
 [ -z "$CODEX_COMPANION" ] && CODEX_COMPANION=~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs
 node "$CODEX_COMPANION" setup --json
@@ -84,7 +90,7 @@ node "$CODEX_COMPANION" setup --json
 
 If the script is missing or setup says Codex is not ready (CLI missing / not logged in): **stop and tell Dominik** to run `/plugin install codex@openai-codex`, `/codex:setup`, and `!codex login`. Do not substitute another reviewer silently.
 
-**2. Pick the scope** (look at `git status --short` first):
+**2. Pick the scope** (first run the staging check from hard rule 5, then look at `git status --short`):
 
 | State | Flags |
 |-------|-------|
@@ -123,6 +129,7 @@ Fix confirmed findings directly when they are clearly in scope. Ask Dominik befo
 ## Phase 8: Fix and re-verify
 
 - Fix via TDD (failing test first where the finding is testable).
+- Stage every file the fix created, changed or deleted (hard rule 5).
 - Re-run `superpowers:verification-before-completion` — fresh test/lint output, not memory.
 - Keep a list per finding: what was changed (files, tests added) or why it was disputed. Phase 9 needs it.
 
@@ -166,7 +173,7 @@ Maximum two phase-9 rounds. After that, stop and report the open items to Domini
 
 ## Phase 10: Finish
 
-Report: what was built, verification evidence, superpowers review findings and how they were handled, Codex findings with their verdicts, Codex fix-check result per finding (or a **"Not reviewed by Codex"** section if a Codex phase was skipped for lack of tokens), what was fixed, what is left open. Then ask Dominik whether to commit / push / open a PR — use `superpowers:finishing-a-development-branch` (or the repo's own ticket-runner skill) only after Dominik says so.
+Run the staging check from hard rule 5 first. Report: what was built, the staged files (`git diff --cached --stat`) and any pre-existing changes left unstaged, verification evidence, superpowers review findings and how they were handled, Codex findings with their verdicts, Codex fix-check result per finding (or a **"Not reviewed by Codex"** section if a Codex phase was skipped for lack of tokens), what was fixed, what is left open. Then ask Dominik whether to commit / push / open a PR — use `superpowers:finishing-a-development-branch` (or the repo's own ticket-runner skill) only after Dominik says so.
 
 ## Common mistakes
 
@@ -182,7 +189,10 @@ Report: what was built, verification evidence, superpowers review findings and h
 | Skipping Codex for lack of tokens without telling Dominik | Warn immediately and again in the final report |
 | Committing to give Codex a clean branch diff | Use `--scope working-tree` instead |
 | Letting a superpowers skill commit per task | Hard rule 1: leave changes uncommitted |
-| Subagent prompt without the no-commit line | Hard rule 3: paste the line verbatim into every subagent prompt |
+| Subagent prompt without the two git lines (no commit, no `git add` + file list) | Hard rule 3: paste both lines verbatim into every subagent prompt |
+| A new file (test, migration, translation, fixture) left untracked | Hard rule 5: `git add` it right after the step that created it; check `git status --short` before phases 6 and 10 |
+| `git add -A` / `git add .` to "catch everything" | Stage the task's paths only; pre-existing changes from the baseline stay unstaged |
+| Subagents running `git add` in parallel | Only the controller stages, from the file lists the subagents report |
 | Endless review/fix loops | Max two fix-check rounds, then report |
 | Declaring findings fixed without the Codex fix check | Phase 9 confirms it; Claude's own claim is not enough |
 | Running the fix check with `--write` | Always without `--write`; Codex only checks, Claude fixes |
