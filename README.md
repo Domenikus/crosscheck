@@ -3,8 +3,9 @@
 Claude Code plugin for a two-reviewer development workflow: superpowers designs, implements and reviews every code change, then Codex reviews it a second time, independently, and checks the fixes. The current workflow phase is shown in the status line.
 
 - **Skill `/crosscheck:workflow`**: every coding task runs through superpowers (design, plan, TDD implementation, review, verification), then a Codex review and a Codex fix check. Every file the task creates, changes or deletes is staged with `git add` (explicit paths only; pre-existing changes stay unstaged); no commits or force pushes unless asked.
-- **SessionStart hook** (`scripts/session-start.sh`): on every session start, resume, `/clear` and compaction, tells Claude to use the skill for coding tasks (taking precedence over the general rules of `superpowers:using-superpowers`, which superpowers still injects) and passes the session id for phase tracking. Superpowers itself is not modified.
-- **Status line** (`scripts/statusline.sh`): shows `<dir> (<branch>)` and, while the workflow runs, its current phase, read from `~/.claude/state/crosscheck/phase-<session id>`.
+- **SessionStart hook** (`scripts/session-start.sh`): on every session start, resume, `/clear` and compaction, tells Claude to use the skill for coding tasks (taking precedence over the general rules of `superpowers:using-superpowers`, which superpowers still injects) and passes the plugin version, which the skill announces when it starts (`🔁 Using crosscheck:workflow v<version>`). Superpowers itself is not modified.
+- **PostToolUse hook** (`scripts/post-tool.sh`, on `Skill` and `Bash`): when the skill loads, shows the user `🔁 Using crosscheck:workflow v<version>`; during a run, a phase-starting step (a superpowers skill, a Codex review / fix-check command) reminds Claude to print that phase's banner. Silent outside a crosscheck run.
+- **Status line** (`scripts/statusline.sh`): shows `<dir> (<branch>)` and, while the workflow runs, its current phase. It reads the last `▶ crosscheck · Phase …` banner from the session transcript until a `✔ crosscheck · done` line ends the workflow, so nothing is written to disk and no permission prompts come up.
 
 ## Install
 

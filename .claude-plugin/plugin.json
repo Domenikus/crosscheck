@@ -1,6 +1,6 @@
 {
   "name": "crosscheck",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "Crosscheck: superpowers builds and reviews every code change, Codex reviews it a second time and checks the fixes; phase shown in the status line",
   "dependencies": [
     "superpowers@claude-plugins-official",

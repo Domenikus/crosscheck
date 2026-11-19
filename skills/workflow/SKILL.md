@@ -46,26 +46,31 @@ Phases 1-5 run exactly as the superpowers skills describe, with the hard rules a
 
 - **Two reviews, in order.** Superpowers reviews first (per-task spec/quality reviews during implementation, then its final whole-change review in phase 4). Fix what it finds. Only then hand over to Codex for a second, independent review. Codex does not replace the superpowers review.
 - If the task is small and the user says so, brainstorming/plan may be condensed, but phases 4, 5, 6 and 9 are never skipped (only exception: Codex out of tokens, see below).
+- **Invoke the skills, don't imitate them.** When a phase starts, load its skill with the Skill tool and follow it. Doing the steps "by hand" from memory does not count. Phases 3, 4 and 5 always invoke their skill, also for small tasks: 3 `superpowers:test-driven-development` (plus `subagent-driven-development` or `executing-plans` when there is a written plan), 4 `superpowers:requesting-code-review`, 5 `superpowers:verification-before-completion`. Only phases 1 and 2 may be condensed without invoking `brainstorming` / `writing-plans`, and only when the user said the task is small.
 
 ## Phase tracking (always visible)
 
-The user must always see that this skill is running, in which version, and which phase is running.
+The user must always see that this skill is running, in which version, and which phase is running. The plugin's PostToolUse hook does most of this; you add what it cannot detect.
 
-0. **Announce.** The first line of the first response after this skill is loaded is:
-   `**🔁 Using crosscheck:workflow v<version>**`
-   The version comes from the SessionStart context line `crosscheck version: <version>`. If that line is missing, read it from the plugin manifest two folders above this skill's base directory: `jq -r .version "<base directory>/../../.claude-plugin/plugin.json"`. If that fails too, write `version unknown`. The phase banner (1) follows on the next line.
+**Shown by the hook** (as messages to the user; you get a context note `crosscheck hook: the user has been shown ...` each time):
+- when this skill loads: `🔁 Using crosscheck:workflow v<version>` and `▶ crosscheck · Phase 1/10 Design`
+- when a phase starts with a step the hook recognizes: 1 `brainstorming`, 2 `writing-plans`, 3 `test-driven-development` / `subagent-driven-development` / `executing-plans`, 4 `requesting-code-review`, 5 `verification-before-completion`, 6 the Codex setup/review command, 7 `receiving-code-review` after the Codex review, 8 TDD / verification after the Codex review, 9 the Codex fix-check command, 10 `finishing-a-development-branch`.
 
-From the moment this skill starts until phase 10 is done:
+When the hook shows a phase and phases before it have not appeared yet, it shows them too (2 right after 1 as `· condensed`, others as `· skipped`). After the Codex review there is no hook trigger when there is nothing to triage or fix: then print 7, 8 and 9 yourself with `· skipped (<reason>)` before banner 10.
 
-1. **Banner.** Start every response with one line:
-   `**▶ crosscheck · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5` or `· waiting for Codex`.
-   Phase names: 1 Design, 2 Plan, 3 Implement, 4 Superpowers review, 5 Verify, 6 Codex review, 7 Triage, 8 Fix + re-verify, 9 Codex fix check, 10 Finish.
-2. **Status line file.** On every phase change (and when the detail changes, e.g. next task), write the same text to the session's phase file. The session id comes from the SessionStart context line `crosscheck session id: <id>`:
-   ```bash
-   mkdir -p ~/.claude/state/crosscheck && printf '%s\n' "3/10 Implement · task 2/5" > ~/.claude/state/crosscheck/phase-<session-id>
-   ```
-   The status line script (`scripts/statusline.sh` of the `crosscheck` plugin, set as `statusLine` in `~/.claude/settings.json`) shows it at the bottom of the screen. If no session id is in context, skip the file and keep the banner.
-3. **Done.** When phase 10 is finished or the user stops the workflow, delete the file (`rm -f ~/.claude/state/crosscheck/phase-<session-id>`) and stop printing the banner.
+Do not repeat a line the hook has shown. If no hook note arrives after this skill loads (hook not running), print the announce line yourself as the first line: `**🔁 Using crosscheck:workflow v<version>**`, the version from the SessionStart context line `crosscheck version: <version>`, else `jq -r .version "<base directory>/../../.claude-plugin/plugin.json"`, else `version unknown`; and print all banners below yourself.
+
+**Printed by you**, as a line of its own, exactly in this form (the status line finds the phase by this text):
+`**▶ crosscheck · Phase <n>/10 <Phase name>**` plus a short detail when useful, e.g. `· task 2/5`, `· waiting for Codex`, `· condensed`, `· skipped (<reason>)`.
+Phase names: 1 Design, 2 Plan, 3 Implement, 4 Superpowers review, 5 Verify, 6 Codex review, 7 Triage, 8 Fix + re-verify, 9 Codex fix check, 10 Finish.
+- every phase the hook did not show: a condensed phase 1/2 (`· condensed`), skipped phases (`**▶ crosscheck · Phase 7/10 Triage** · skipped (Codex found nothing)`), phase 7/8 when you work on Codex findings without invoking a skill, and phase 10 before the final report;
+- a changed detail of the current phase (`· task 2/5`, `· waiting for Codex`).
+
+**All 10 phases appear, in order**, from the hook or from you: a small task with no Codex findings still shows 1, 2, 3, 4, 5, 6, 7 (skipped), 8 (skipped), 9 (skipped), 10. Before the phase-10 report, check that 1-10 all appeared; print any missing one as `· skipped (<reason>)`.
+
+**Status line.** Nothing to write: the status line script (`scripts/statusline.sh` of the `crosscheck` plugin, set as `statusLine` in `~/.claude/settings.json`) reads the last phase line (yours or the hook's) from the session transcript. Do not create state or phase files.
+
+**Done.** End the phase-10 report, or the message where the user stops the workflow, with the line `**✔ crosscheck · done**` as the very last line. It clears the status line and stops the hook. After it, print no more banners.
 
 ## Exception: Codex is out of tokens
 
