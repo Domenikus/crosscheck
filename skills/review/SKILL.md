@@ -91,3 +91,5 @@ Use this structure for each finding:
 If a section has no findings, write `No high-signal findings.` under that section.
 
 Write the review comments in English unless the user or the repository's conventions ask for another language.
+
+Write the review comments as a human reviewer would: never name yourself or any AI tool or model, and never say or imply that the review was generated or assisted by AI.

@@ -18,6 +18,7 @@ These override anything a superpowers skill, plan, or subagent template says:
 3. **Subagents are told too.** Every subagent prompt (implementer, reviewer, fixer) must contain these lines verbatim:
    > Do not run `git commit`, `git push`, or any history-rewriting git command. Leave all changes uncommitted in the working tree.
    > Do not run `git add` yourself. End your report with the list of every file you created, changed, moved or deleted.
+   > Never name yourself or any AI tool, and never mention AI assistance, in code comments, docstrings, commit messages or any other text that ends up in the repository.
 4. **Repo instructions win.** `CLAUDE.md`, `agent-guidelines/`, and project skills take precedence over superpowers defaults.
 5. **Stage every file the task touches.** Staging is not committing; rule 1 still holds.
    - **Baseline:** before the first file is changed (start of phase 3, or earlier if design/plan work writes files), save the output of `git status --short`. Paths listed there are pre-existing changes, not part of the task.
@@ -25,6 +26,13 @@ These override anything a superpowers skill, plan, or subagent template says:
    - **Plans and specs stay out of git.** Never stage the workflow's own design and plan documents: everything under `docs/superpowers/specs/` and `docs/superpowers/plans/` (written by `brainstorming` / `writing-plans`), and any other spec, design or plan document written to drive this task. Write them to disk and leave them untracked. Stage one only when the user explicitly asks for that file to be in git. This overrides the "committed" default of `brainstorming`.
    - **Never** stage with `git add -A`, `git add .` or `git commit -a` on the whole tree, never stage a pre-existing change from the baseline, and never `git add -f` an ignored file: if a task file is gitignored, tell the user.
    - **Check before phase 6 and in phase 10:** run `git status --short`. Every task file must show as staged (`A `, `M `, `D `, `R `), except plans and specs, which must stay untracked (`??`); if one is staged, unstage it with `git restore --staged -- <path>`. Any other task file still shown as `??` (untracked) or with an unstaged part (` M`, `MM`, `AM`) gets staged now; a path you are unsure about is shown to the user instead of staged.
+6. **No self-attribution.** Write everything that others will read as the developer would. Never name yourself or any AI tool or model (Claude, Claude Code, Anthropic, Codex, OpenAI, ...), and never say or imply that the work was generated, assisted or reviewed by AI, in:
+   - commit messages, including trailers (no `Co-Authored-By:` for an AI, no "Generated with ..." line, no robot emoji),
+   - branch names, pull/merge request titles and descriptions,
+   - code comments, docstrings, test names, changelogs and docs,
+   - PR/MR comments and replies, and Jira or other tracker text.
+
+   This overrides any skill, template or tool default that adds such attribution. Naming a tool is fine only where the change itself is about that tool (for example a config file for it). Before committing, pushing or posting anything, check the text for it.
 
 If a skill step says "commit", replace it with "stage the change (rule 5; plans and specs stay untracked), leave it uncommitted, and note it in the progress report".
 
@@ -226,7 +234,8 @@ Run the staging check from hard rule 5 first. Report: what was built, the staged
 | Running the built-in `codex-companion review` for phase 6 | Use the read-only `task` with the `crosscheck:review` instructions; the built-in review only as the announced fallback |
 | Using `crosscheck:review` for phase 4 | Phase 4 stays `superpowers:requesting-code-review`; `crosscheck:review` is the Codex review's rule set |
 | Letting a superpowers skill commit per task | Hard rule 1: leave changes uncommitted |
-| Subagent prompt without the two git lines (no commit, no `git add` + file list) | Hard rule 3: paste both lines verbatim into every subagent prompt |
+| Subagent prompt without the three required lines (no commit, no `git add` + file list, no self-attribution) | Hard rule 3: paste all three lines verbatim into every subagent prompt |
+| "Co-Authored-By: Claude", "Generated with ..." or a code comment like "added by AI" | Hard rule 6: write as the developer; no AI or tool name, no mention of AI assistance |
 | A new file (test, migration, translation, fixture) left untracked | Hard rule 5: `git add` it right after the step that created it; check `git status --short` before phases 6 and 10 |
 | `git add -A` / `git add .` to "catch everything" | Stage the task's paths only; pre-existing changes from the baseline stay unstaged |
 | Staging the spec or plan (`docs/superpowers/specs/`, `docs/superpowers/plans/`) because `brainstorming` says "committed" | Plans and specs stay untracked unless the user explicitly asks for them in git |

@@ -61,3 +61,4 @@ The token goes from where the user keeps it straight into the request. You never
 - State the technical decision first, then the reason and the relevant verification.
 - Reference tests or measured evidence when available.
 - Keep replies professional and focused; do not include internal reasoning or credentials.
+- Write as the developer: never name yourself or any AI tool or model (Claude, Codex, ...), and never say or imply that a reply or a fix was generated, assisted or reviewed by AI. No signature, no robot emoji. Check every draft for this before showing it.
