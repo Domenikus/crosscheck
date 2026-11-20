@@ -44,7 +44,7 @@ state=$(jq -R -r '
   if .type == "assistant" then
     .message.content[]? |
     if .type == "tool_use" and .name == "Skill" and .input.skill == "crosscheck:workflow" then "START"
-    elif .type == "tool_use" and .name == "Bash" and ((.input.command // "") | test("(CODEX_COMPANION\"?|codex-companion\\.mjs\"?) +(adversarial-)?review")) then "CODEX"
+    elif .type == "tool_use" and .name == "Bash" and ((.input.command // "") | test("crosscheck phase 6|(CODEX_COMPANION\"?|codex-companion\\.mjs\"?) +(adversarial-)?review")) then "CODEX"
     elif .type == "text" then
       (if (.text | contains("✔ crosscheck · done")) then "DONE" else empty end),
       (.text | [scan("▶ crosscheck · Phase ([0-9]+)/10")] | last // empty | "SEEN\t" + .[0])
@@ -72,11 +72,15 @@ if [ "$tool" = "Skill" ]; then
     superpowers:finishing-a-development-branch) phase="10/10 Finish" ;;
   esac
 else
-  # "task" first: the fix-check prompt itself contains the word "review".
-  if grep -qE '(CODEX_COMPANION"?|codex-companion\.mjs"?) +task' <<<"$cmd"; then
+  # Both Codex steps use "task"; their prompts start with "crosscheck phase 6" / "crosscheck phase 9".
+  # Check 9 first: the fix-check prompt mentions the earlier review.
+  if grep -q 'crosscheck phase 9' <<<"$cmd"; then
     phase="9/10 Codex fix check"
-  elif grep -qE '(CODEX_COMPANION"?|codex-companion\.mjs"?) +((adversarial-)?review|setup)' <<<"$cmd"; then
+  elif grep -q 'crosscheck phase 6' <<<"$cmd" \
+    || grep -qE '(CODEX_COMPANION"?|codex-companion\.mjs"?) +((adversarial-)?review|setup)' <<<"$cmd"; then
     phase="6/10 Codex review"
+  elif grep -qE '(CODEX_COMPANION"?|codex-companion\.mjs"?) +task' <<<"$cmd"; then
+    phase="9/10 Codex fix check"   # an unmarked task after the review: most likely the fix check
   fi
 fi
 [ -n "$phase" ] || exit 0

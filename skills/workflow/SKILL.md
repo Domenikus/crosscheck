@@ -21,11 +21,12 @@ These override anything a superpowers skill, plan, or subagent template says:
 4. **Repo instructions win.** `CLAUDE.md`, `agent-guidelines/`, and project skills take precedence over superpowers defaults.
 5. **Stage every file the task touches.** Staging is not committing; rule 1 still holds.
    - **Baseline:** before the first file is changed (start of phase 3, or earlier if design/plan work writes files), save the output of `git status --short`. Paths listed there are pre-existing changes, not part of the task.
-   - **Stage right away:** after each implementation task (phase 3), each fix (phase 8) and any other step that creates, changes, moves or deletes files for the task, run `git add -- <path> ...` for exactly those paths: code, tests, fixtures, migrations, translations, config, docs, plan/spec files the task created. `git add -- <path>` also stages a deletion; for a move, stage both the old and the new path. Subagents report their files (rule 3); the controller stages them.
+   - **Stage right away:** after each implementation task (phase 3), each fix (phase 8) and any other step that creates, changes, moves or deletes files for the task, run `git add -- <path> ...` for exactly those paths: code, tests, fixtures, migrations, translations, config, guidelines and docs the task changed. `git add -- <path>` also stages a deletion; for a move, stage both the old and the new path. Subagents report their files (rule 3); the controller stages them.
+   - **Plans and specs stay out of git.** Never stage the workflow's own design and plan documents: everything under `docs/superpowers/specs/` and `docs/superpowers/plans/` (written by `brainstorming` / `writing-plans`), and any other spec, design or plan document written to drive this task. Write them to disk and leave them untracked. Stage one only when the user explicitly asks for that file to be in git. This overrides the "committed" default of `brainstorming`.
    - **Never** stage with `git add -A`, `git add .` or `git commit -a` on the whole tree, never stage a pre-existing change from the baseline, and never `git add -f` an ignored file: if a task file is gitignored, tell the user.
-   - **Check before phase 6 and in phase 10:** run `git status --short`. Every task file must show as staged (`A `, `M `, `D `, `R `). A task file still shown as `??` (untracked) or with an unstaged part (` M`, `MM`, `AM`) gets staged now; a path you are unsure about is shown to the user instead of staged.
+   - **Check before phase 6 and in phase 10:** run `git status --short`. Every task file must show as staged (`A `, `M `, `D `, `R `), except plans and specs, which must stay untracked (`??`); if one is staged, unstage it with `git restore --staged -- <path>`. Any other task file still shown as `??` (untracked) or with an unstaged part (` M`, `MM`, `AM`) gets staged now; a path you are unsure about is shown to the user instead of staged.
 
-If a skill step says "commit", replace it with "stage the change (rule 5), leave it uncommitted, and note it in the progress report".
+If a skill step says "commit", replace it with "stage the change (rule 5; plans and specs stay untracked), leave it uncommitted, and note it in the progress report".
 
 ## Phases
 
@@ -36,7 +37,7 @@ If a skill step says "commit", replace it with "stage the change (rule 5), leave
 | 3 | Implement | Superpowers | `superpowers:subagent-driven-development` (default) or `superpowers:executing-plans` (if the user wants inline) with `superpowers:test-driven-development` |
 | 4 | Superpowers final review | Superpowers | `superpowers:requesting-code-review` on the whole change, findings handled with `superpowers:receiving-code-review` |
 | 5 | Verify | Superpowers | `superpowers:verification-before-completion` |
-| 6 | **Review hand-over** | **Codex** | `codex-companion.mjs review` (same as `/codex:review`) |
+| 6 | **Review hand-over** | **Codex** | `codex-companion.mjs task` (read-only) following `crosscheck:review` |
 | 7 | Triage Codex findings | Claude | `superpowers:receiving-code-review` |
 | 8 | Fix + re-verify | Superpowers | `superpowers:test-driven-development`, `superpowers:verification-before-completion` |
 | 9 | **Fix check** | **Codex** | `codex-companion.mjs task` (read-only): did Claude really fix the findings? |
@@ -79,7 +80,7 @@ If a Codex run (phase 6 or phase 9) fails because Codex has **no tokens / usage 
 When skipping:
 
 1. **Tell the user immediately**, in its own clearly visible message, before continuing:
-   > ⚠️ Codex review skipped: Codex is out of tokens (`<exact error line>`). The change has only been reviewed by superpowers. Re-run later with `/codex:review --scope working-tree`.
+   > ⚠️ Codex review skipped: Codex is out of tokens (`<exact error line>`). The change has only been reviewed by superpowers. Re-run later: ask Claude to run crosscheck phase 6 again.
 2. Do not retry in a loop or wait for the limit to reset. One attempt is enough.
 3. Do not substitute another reviewer as "the Codex review".
 4. Continue with the rest of the workflow: if phase 6 was skipped, phases 7-9 are skipped too (no Codex findings to triage or check). If only phase 9 was skipped, the phase-8 fixes stay in place but have not been checked by Codex.
@@ -88,7 +89,7 @@ When skipping:
 
 ## Phase 6: Hand over to Codex
 
-`/codex:review` is a user-only slash command (`disable-model-invocation`), so call the plugin's companion script directly. It does the same thing.
+Codex reviews the change by the rules of this plugin's `crosscheck:review` skill (repository rules, review priorities, numbered findings with `file:line` and review comment). The companion's built-in `review` command takes no instructions, so phase 6 uses its read-only `task` command (without `--write`) with the review skill as the prompt. `crosscheck:review` is used for this Codex review only; phase 4 stays with `superpowers:requesting-code-review`.
 
 **1. Locate the script and check Codex is ready:**
 
@@ -103,27 +104,42 @@ If the script is missing or setup says Codex is not ready (CLI missing / not log
 
 **2. Pick the scope** (first run the staging check from hard rule 5, then look at `git status --short`):
 
-| State | Flags |
+| State | Scope line for the prompt |
 |-------|-------|
-| Implementation is uncommitted (the normal case, since we don't auto-commit) | `--scope working-tree` |
-| Implementation is committed on a feature branch | `--base <main branch>` (the branch PRs target in this repo, see CLAUDE.md or the git status) |
+| Implementation is uncommitted (the normal case, since we don't auto-commit) | `the uncommitted changes of this working tree (staged, unstaged and untracked files) compared with HEAD` |
+| Implementation is committed on a feature branch | `git diff <main branch>...HEAD` (the branch PRs target in this repo, see CLAUDE.md or the git status) |
 
-If the working tree contains unrelated changes that were there before the task, tell the user before the review: they will be reviewed too.
+Exclude what is not part of the change: the pre-existing changes from the rule-5 baseline, and the plans and specs (`docs/superpowers/specs/`, `docs/superpowers/plans/`, other plan/spec documents of this task).
 
-**3. Run it in the background** (reviews take minutes):
+**3. Run it in the background** (reviews take minutes). Re-declare the `PATH` export and `CODEX_COMPANION` from step 1 in the same command (shell state does not persist between calls). `<base directory>` is this skill's base directory, shown when the skill loaded:
 
+```bash
+REVIEW_SKILL="<base directory>/../review/SKILL.md"
+[ -f "$REVIEW_SKILL" ] || REVIEW_SKILL=$(ls ~/.claude/plugins/cache/*/crosscheck/*/skills/review/SKILL.md 2>/dev/null | sort -V | tail -1)
+PROMPT="$(cat <<'EOF'
+crosscheck phase 6: Codex review (read-only). Do not modify any files.
+
+Review the change below by following the review instructions after the line
+"Review instructions (crosscheck:review)" exactly: load the repository's own rules,
+apply the review priorities, and answer in the output format given there.
+The scope is given here, so skip section 1 of the instructions.
+
+Scope: <scope line from step 2>
+Leave out these paths, they are not part of the change: <baseline paths; plan/spec paths>
+
+Review instructions (crosscheck:review):
+EOF
+)"
+node "$CODEX_COMPANION" task --fresh "$PROMPT
+
+$(cat "$REVIEW_SKILL")"
 ```
-Bash({
-  command: `node "$CODEX_COMPANION" review --wait --scope working-tree`,
-  description: "Codex review of the implementation",
-  run_in_background: true,
-  timeout: 1800000
-})
-```
 
-Re-declare the `PATH` export and `CODEX_COMPANION` from step 1 in the same command (shell state does not persist between calls). Wait for the completion notification; do not poll. If you need it later: `node "$CODEX_COMPANION" status` / `result`.
+Run it with `run_in_background: true`, `timeout: 1800000`, description "Codex review of the implementation". Wait for the completion notification; do not poll. If you need it later: `node "$CODEX_COMPANION" status` / `result`.
 
-**Optional: adversarial review.** Only if the user asks for a design challenge, additionally run `adversarial-review` with the same scope flags plus focus text, e.g. `... adversarial-review --wait --scope working-tree challenge the retry and error handling design`.
+If `REVIEW_SKILL` is still empty or missing, do not drop the rules silently: tell the user, then run the built-in review instead (`node "$CODEX_COMPANION" review --wait --scope working-tree`, or `--base <main branch>`) and say in the phase-10 report that Codex reviewed without the crosscheck review rules.
+
+**Optional: adversarial review.** Only if the user asks for a design challenge, additionally run `adversarial-review` with `--scope working-tree` or `--base <main branch>` plus focus text, e.g. `... adversarial-review --wait --scope working-tree challenge the retry and error handling design`.
 
 **4. Show the user the Codex output verbatim** (all findings, file:line references unchanged) before acting on it.
 
@@ -152,7 +168,7 @@ Use the companion `task` command **without `--write`** (it then runs in a read-o
 
 ```bash
 node "$CODEX_COMPANION" task --fresh "$(cat <<'EOF'
-Read-only fix verification. Do not modify any files.
+crosscheck phase 9: fix verification (read-only). Do not modify any files.
 
 A previous Codex code review of the working-tree changes in this repository
 reported the findings below. Claude has since worked on them. For EACH item below, inspect the current code and answer:
@@ -184,7 +200,7 @@ Maximum two phase-9 rounds. After that, stop and report the open items to the us
 
 ## Phase 10: Finish
 
-Run the staging check from hard rule 5 first. Report: what was built, the staged files (`git diff --cached --stat`) and any pre-existing changes left unstaged, verification evidence, superpowers review findings and how they were handled, Codex findings with their verdicts, Codex fix-check result per finding (or a **"Not reviewed by Codex"** section if a Codex phase was skipped for lack of tokens), what was fixed, what is left open. Then ask the user whether to commit / push / open a PR — use `superpowers:finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.
+Run the staging check from hard rule 5 first. Report: what was built, the staged files (`git diff --cached --stat`), the plans/specs left untracked, and any pre-existing changes left unstaged, verification evidence, superpowers review findings and how they were handled, Codex findings with their verdicts, Codex fix-check result per finding (or a **"Not reviewed by Codex"** section if a Codex phase was skipped for lack of tokens), what was fixed, what is left open. Then ask the user whether to commit / push / open a PR — use `superpowers:finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.
 
 ## Common mistakes
 
@@ -198,11 +214,14 @@ Run the staging check from hard rule 5 first. Report: what was built, the staged
 | Silently skipping Codex because it isn't installed | Stop and tell the user how to set it up |
 | Skipping Codex for any reason other than "out of tokens" | Only the token/usage-limit exception allows skipping |
 | Skipping Codex for lack of tokens without telling the user | Warn immediately and again in the final report |
-| Committing to give Codex a clean branch diff | Use `--scope working-tree` instead |
+| Committing to give Codex a clean branch diff | Use the working-tree scope instead |
+| Running the built-in `codex-companion review` for phase 6 | Use the read-only `task` with the `crosscheck:review` instructions; the built-in review only as the announced fallback |
+| Using `crosscheck:review` for phase 4 | Phase 4 stays `superpowers:requesting-code-review`; `crosscheck:review` is the Codex review's rule set |
 | Letting a superpowers skill commit per task | Hard rule 1: leave changes uncommitted |
 | Subagent prompt without the two git lines (no commit, no `git add` + file list) | Hard rule 3: paste both lines verbatim into every subagent prompt |
 | A new file (test, migration, translation, fixture) left untracked | Hard rule 5: `git add` it right after the step that created it; check `git status --short` before phases 6 and 10 |
 | `git add -A` / `git add .` to "catch everything" | Stage the task's paths only; pre-existing changes from the baseline stay unstaged |
+| Staging the spec or plan (`docs/superpowers/specs/`, `docs/superpowers/plans/`) because `brainstorming` says "committed" | Plans and specs stay untracked unless the user explicitly asks for them in git |
 | Subagents running `git add` in parallel | Only the controller stages, from the file lists the subagents report |
 | Endless review/fix loops | Max two fix-check rounds, then report |
 | Declaring findings fixed without the Codex fix check | Phase 9 confirms it; Claude's own claim is not enough |

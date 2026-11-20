@@ -7,6 +7,7 @@ context='<IMPORTANT>
 For every coding task (features, bug fixes, refactorings, any change to code or tests), invoke the Skill "crosscheck:workflow" BEFORE doing anything else and follow it exactly. It orchestrates the superpowers skills (brainstorming, writing-plans, subagent-driven-development, test-driven-development, requesting-/receiving-code-review, verification-before-completion) and the Codex review.
 For coding tasks this takes precedence over the general skill-selection rules of superpowers:using-superpowers: crosscheck:workflow is the process skill that decides which superpowers skill runs when.
 Not for pure questions, research, reviews of existing work, config or docs-only changes; for those, use other skills only when they clearly match.
+When the user asks to review existing changes (a branch, pull/merge request, diff or the working tree), invoke the Skill "crosscheck:review".
 </IMPORTANT>'
 
 # Plugin version from plugin.json (single source of truth), announced when the skill starts.
