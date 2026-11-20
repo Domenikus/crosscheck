@@ -8,6 +8,7 @@ For every coding task (features, bug fixes, refactorings, any change to code or 
 For coding tasks this takes precedence over the general skill-selection rules of superpowers:using-superpowers: crosscheck:workflow is the process skill that decides which superpowers skill runs when.
 Not for pure questions, research, reviews of existing work, config or docs-only changes; for those, use other skills only when they clearly match.
 When the user asks to review existing changes (a branch, pull/merge request, diff or the working tree), invoke the Skill "crosscheck:review".
+When the user asks to look at, answer or handle review comments on a pull/merge request, invoke the Skill "crosscheck:pr-comments".
 </IMPORTANT>'
 
 # Plugin version from plugin.json (single source of truth), announced when the skill starts.
