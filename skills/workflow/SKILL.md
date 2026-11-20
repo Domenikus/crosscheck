@@ -49,6 +49,14 @@ Phases 1-5 run exactly as the superpowers skills describe, with the hard rules a
 - If the task is small and the user says so, brainstorming/plan may be condensed, but phases 4, 5, 6 and 9 are never skipped (only exception: Codex out of tokens, see below).
 - **Invoke the skills, don't imitate them.** When a phase starts, load its skill with the Skill tool and follow it. Doing the steps "by hand" from memory does not count. Phases 3, 4 and 5 always invoke their skill, also for small tasks: 3 `superpowers:test-driven-development` (plus `subagent-driven-development` or `executing-plans` when there is a written plan), 4 `superpowers:requesting-code-review`, 5 `superpowers:verification-before-completion`. Only phases 1 and 2 may be condensed without invoking `brainstorming` / `writing-plans`, and only when the user said the task is small.
 
+## Jira and Bitbucket: only through the Atlassian connector
+
+When the task, the branch name (a key like `ABC-123`) or a pull request refers to a Jira issue, read it in phase 1 as input for the design: `getJiraIssue` (with its comments and linked Confluence pages, `getConfluenceContent`, when they matter). Bitbucket pull requests are read the same way (see `crosscheck:pr-comments`, `references/bitbucket.md`).
+
+- **Required:** the claude.ai Atlassian connector (tools `mcp__claude_ai_Atlassian_MCP__*`, load them with `ToolSearch`). If it is not available or needs authentication, tell the user to connect "Atlassian" in their claude.ai settings under Connectors, then start a new session; until then continue without the ticket and say so.
+- **No other access path** for Jira, Confluence or Bitbucket: no API tokens, `curl`/REST calls, Jira scripts or IDE plugins, also not when the repository offers them.
+- **Read-only:** never comment on, transition, edit or create Jira issues, and never write to Bitbucket, unless the user asks for that step.
+
 ## Phase tracking (always visible)
 
 The user must always see that this skill is running, in which version, and which phase is running. The plugin's PostToolUse hook does most of this; you add what it cannot detect.

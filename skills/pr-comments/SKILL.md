@@ -7,20 +7,25 @@ description: Use when reviewing or answering review comments on a pull or merge 
 
 ## Purpose
 
-Prepare technically verified replies to review feedback on a pull request (PR) or merge request (MR), and post them only after the user approved them. Nothing beyond `git`, `curl` and `jq` is required: plugins, MCP servers and platform CLIs are used when they happen to be there, never assumed. Credential values are never seen, printed or stored by you (see "Credentials").
+Prepare technically verified replies to review feedback on a pull request (PR) or merge request (MR), and post them only after the user approved them. For GitHub and GitLab nothing beyond `git`, `curl` and `jq` is required: MCP servers and platform CLIs are used when they happen to be there, never assumed. **Bitbucket (and Jira) require the claude.ai Atlassian connector**, with no other access path. Credential values are never seen, printed or stored by you (see "Credentials").
 
 ## 1. Find the platform and the access path
 
 1. **Platform:** from `git remote get-url origin` (or the PR URL the user gave): `github.com` or a GitHub Enterprise host → GitHub, `gitlab.*` → GitLab, `bitbucket.org` → Bitbucket Cloud, `dev.azure.com` / `visualstudio.com` → Azure DevOps. Take owner/workspace, repository and host from the same URL.
-2. **Access path**, the first one that works. None of them is a requirement:
-   1. an integration already connected in this session: an MCP server or IDE tool for that platform (tools listed by name, e.g. `mcp__github__*`, `mcp__gitlab__*`, `mcp__idea__bitbucket_*`, the JetBrains IDE executor `mcp__jetbrains_air_ide__execute_tool`);
-   2. the platform CLI, if installed and logged in: `gh auth status`, `glab auth status`, `az account show`;
-   3. the platform's REST/GraphQL API with `curl`, authenticated as described under "Credentials".
+2. **Access path:**
+   - **Bitbucket Cloud: only the claude.ai Atlassian connector** (`mcp__claude_ai_Atlassian_MCP__*`). If it is not available or needs authentication, stop and tell the user to connect "Atlassian" in their claude.ai settings under Connectors, then start a new session. No tokens, REST calls or IDE plugins for Bitbucket.
+   - **Other platforms**, the first one that works (none of them is a requirement):
+     1. an integration already connected in this session: an MCP server or IDE tool for that platform (e.g. `mcp__github__*`, `mcp__gitlab__*`);
+     2. the platform CLI, if installed and logged in: `gh auth status`, `glab auth status`, `az account show`;
+     3. the platform's REST/GraphQL API with `curl`, authenticated as described under "Credentials".
 
-   If none works, stop and tell the user what is missing and how to provide credentials. Do not start an authorization flow from a non-interactive session.
-3. **Load the platform reference** from this skill's folder: `references/github.md`, `references/gitlab.md` or `references/bitbucket.md`; each covers all three access paths. For other platforms follow the same workflow with their API, and find out before drafting whether it can create draft/pending comments.
+     If none works, stop and tell the user what is missing and how to provide credentials.
 
-## Credentials (API access path)
+   Do not start an authorization flow from a non-interactive session.
+3. **Load the platform reference** from this skill's folder: `references/github.md`, `references/gitlab.md` or `references/bitbucket.md`. For other platforms follow the same workflow with their API, and find out before drafting whether it can create draft/pending comments.
+4. **Jira:** if a comment or the PR refers to a Jira issue and its content matters for the reply, read it only through the Atlassian connector (`getJiraIssue`); never write to Jira (comments, transitions, new issues) unless the user asks.
+
+## Credentials (API access path for GitHub, GitLab and other non-Atlassian platforms)
 
 The token goes from where the user keeps it straight into the request. You never see its value.
 
