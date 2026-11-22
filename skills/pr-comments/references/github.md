@@ -4,7 +4,7 @@ Access paths, the first that works:
 
 1. **GitHub MCP server, if already connected** (optional).
 2. **`gh` CLI, if installed and logged in** (`gh auth status`). `gh api` uses gh's own authentication.
-3. **API with `curl`** (`https://api.github.com/graphql`, on GitHub Enterprise `https://HOST/api/graphql`). Needs a token, provided as described under "Credentials" in `SKILL.md`: a fine-grained personal access token with "Pull requests: read and write" on the repository (or a classic token with `repo`), as `GH_TOKEN` / `GITHUB_TOKEN`, in `~/.netrc` (`machine api.github.com login <user> password <token>`), or in the keychain.
+3. **API with `curl`** (`https://api.github.com/graphql`, on GitHub Enterprise `https://HOST/api/graphql`). Needs a token, provided as described in `credentials.md` (same folder): a fine-grained personal access token with "Pull requests: read and write" on the repository (or a classic token with `repo`), as `GH_TOKEN` / `GITHUB_TOKEN`, in `~/.netrc` (`machine api.github.com login <user> password <token>`), or in the keychain.
 
 All reads and writes below are GraphQL. With `gh`: `gh api graphql -F name=value -f query='…'`. Without `gh`, the same query and variables through this helper:
 

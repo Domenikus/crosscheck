@@ -4,7 +4,7 @@ Access paths, the first that works:
 
 1. **GitLab MCP server, if already connected** (optional).
 2. **`glab` CLI, if installed and logged in** for the host (`glab auth status`). `glab api` uses glab's own authentication; in its paths, `:fullpath` resolves to the current project.
-3. **REST API with `curl`** (`https://HOST/api/v4`). Needs a personal or project access token with the `api` scope, provided as described under "Credentials" in `SKILL.md` (for example as `GITLAB_TOKEN`, or in the keychain).
+3. **REST API with `curl`** (`https://HOST/api/v4`). Needs a personal or project access token with the `api` scope, provided as described in `credentials.md` (same folder) (for example as `GITLAB_TOKEN`, or in the keychain).
 
 This reference follows GitLab's REST API documentation and has not been tried against a live instance from this plugin yet: on first use, check each response before relying on it.
 
