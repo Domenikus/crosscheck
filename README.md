@@ -44,3 +44,5 @@ This repository is private: installing needs read access on GitHub and a git cre
 ## Developing
 
 Working copy: `~/.claude/crosscheck`, added as a folder marketplace, so the installed plugin is read straight from it. Edit, then run `/reload-plugins`.
+
+When a run behaves wrongly, start with [`docs/common-mistakes.md`](docs/common-mistakes.md): known mistakes, where each rule is enforced, problems found in test runs with their fixes, the strings the hook depends on, and how to check a fix. It is not loaded into sessions, so it costs no tokens.
