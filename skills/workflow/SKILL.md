@@ -46,6 +46,15 @@ These override any superpowers skill, plan or template.
 - **Two reviews, in order:** superpowers first (per-task reviews in phase 3, whole change in phase 4), its findings fixed, then Codex. Codex never replaces it, and `crosscheck:review` is not used for phase 4.
 - Phases 4, 5, 6 and 9 are never skipped; the only exception is Codex being out of tokens.
 
+## Advisor (start of phase 1)
+
+Claude Code's advisor tool lets you consult a stronger model; only the user can turn it on (`/advisor <model>`). It is on when an advisor tool is in your tool list.
+
+- **Already on:** do not ask; say so in one line.
+- **Off:** ask for every task, small ones included, before invoking `brainstorming` or doing any design work: whether to use it (with `AskUserQuestion` when available), with a recommendation and its reason from the task: **recommend it** for design-heavy or risky work (architecture or cross-cutting changes, several viable designs, unclear requirements, security, data migrations, concurrency, larger multi-file changes); **recommend against it** for small, mechanical or well-specified changes (extra tokens, little gain). On yes, ask the user to run `/advisor <model>` with a model stronger than this session's and wait until they confirm; on no, continue without it. If the user said up front not to ask questions, do not ask: continue without it and say so.
+- **When on, consult it** for the design decision (phase 1), the plan (phase 2), and findings disputed between you and Codex (phase 7).
+- The phase-10 report says whether the advisor was on and where it was consulted.
+
 ## Phase display
 
 The plugin's PostToolUse hook shows the user `🔁 Using crosscheck:workflow v<version>`, phase 1, every phase it recognizes from a superpowers skill or Codex command, and phase 10 at the final staging check (`git diff --cached --stat`) after the Codex review, filling in passed-over phases. Each time you get a note `crosscheck hook: the user has been shown ...`; do not repeat those lines.
@@ -134,4 +143,4 @@ All FIXED, disputes ACCEPTED, nothing new → phase 10. NOT or PARTIALLY FIXED, 
 
 ## Phase 10: Finish
 
-Run the rule-5 check, then report: what was built; the staged files (`git diff --cached --stat`), plans and specs left untracked, pre-existing changes left unstaged; verification evidence; superpowers findings and their handling; Codex findings with verdicts and the fix-check result per finding (or "Not reviewed by Codex"); what is open. Then ask whether to commit, push or open a PR, and use `finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.
+Run the rule-5 check, then report: what was built; the staged files (`git diff --cached --stat`), plans and specs left untracked, pre-existing changes left unstaged; verification evidence; superpowers findings and their handling; whether the advisor was on and where it was consulted; Codex findings with verdicts and the fix-check result per finding (or "Not reviewed by Codex"); what is open. Then ask whether to commit, push or open a PR, and use `finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.

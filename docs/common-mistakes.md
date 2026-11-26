@@ -30,6 +30,8 @@ Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`,
 | Declaring findings fixed without the Codex fix check | Phase 9 confirms it; Claude's own claim is not enough | W, Phase 9 |
 | Running the fix check with `--write` | Always without `--write`; Codex only checks, Claude fixes | W, Codex: "Never `--write`" |
 | Dropping disputed findings from the fix-check prompt | List every Codex finding, fixed or disputed | W, Phase 9 |
+| Starting the design without asking about the advisor, or asking without a task-based recommendation | Ask at the start of phase 1 (unless it is already on or the user said not to ask), recommend for design-heavy or risky work, against for small or mechanical changes | W, Advisor |
+| Turning the advisor on yourself or editing `advisorModel` in settings | Only the user turns it on with `/advisor <model>`; the skill asks and waits | W, Advisor |
 | Reading Jira or Bitbucket through tokens, REST, scripts or IDE plugins | Only through the claude.ai Atlassian connector | W, rule 7; PC, Access; `skills/pr-comments/references/bitbucket.md` |
 
 ## Found in test runs
