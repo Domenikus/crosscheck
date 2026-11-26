@@ -37,7 +37,8 @@ Prepare technically verified replies to review feedback on a pull or merge reque
 
 ## Reply style
 
+- **Fixed as suggested: reply only `Fixed.`** Add one short sentence only when an explanation is needed: fixed differently than suggested, only partly, or in a place the reviewer would not find.
+- Keep every other reply short: the decision first, then the reason in one or two sentences. Mention tests or measurements only when they settle a disagreement.
 - Answer in English unless the discussion clearly uses another language.
-- State the technical decision first, then the reason and the verification; reference tests or measured evidence when available.
-- Keep replies professional and focused; no internal reasoning, no credentials.
+- Keep replies professional; no internal reasoning, no credentials.
 - Write as the developer: never name yourself or any AI tool or model (Claude, Codex, ...), and never say or imply that a reply or fix was generated, assisted or reviewed by AI. No signature, no robot emoji. Check every draft for this before showing it.
