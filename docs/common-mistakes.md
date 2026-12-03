@@ -33,6 +33,9 @@ Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`,
 | Starting the design without asking about the advisor, or asking without a task-based recommendation | Ask at the start of phase 1 (unless it is already on or the user said not to ask), recommend for design-heavy or risky work, against for small or mechanical changes | W, Advisor |
 | Turning the advisor on yourself or editing `advisorModel` in settings | Only the user turns it on with `/advisor <model>`; the skill asks and waits | W, Advisor |
 | Long PR replies, e.g. explaining a fix the reviewer asked for | `Fixed.` alone when fixed as suggested; one short sentence only when an explanation is needed; other replies short | PC, Reply style |
+| Posting the Jira decisions comment without showing the draft (also after a blanket "approved up front, don't ask"), or editing an older one | Draft in phase 10, post with `addOrEditJiraIssueComment` only after the user's go-ahead for that draft; otherwise report "not posted (no approval)"; a re-run posts a new comment | W, Decision log; rule 7 exception |
+| Decisions reconstructed at the end and some missing | Record each user decision as it happens, from phase 1 on | W, Decision log |
+| Jira decisions comment names AI tools, the workflow or the advisor, or is not in English | Developer's own note in English; leave out process decisions; say "review" instead of naming the reviewer | W, Decision log; rule 6 |
 | Reading Jira or Bitbucket through tokens, REST, scripts or IDE plugins | Only through the claude.ai Atlassian connector | W, rule 7; PC, Access; `skills/pr-comments/references/bitbucket.md` |
 
 ## Found in test runs
@@ -43,7 +46,9 @@ Problems seen in real headless runs, with their cause and the fix that is in pla
 |---|---|---|
 | Superpowers skills not invoked; TDD or review done "by hand" | The model imitates the skill from memory, especially for small tasks | W, Phases: "Invoke the skills, don't imitate them"; phase 3 invokes `test-driven-development` itself, also with subagents |
 | Phase lines missing in the chat or status line | The model skips its own banner text when the next step is a tool call | hook shows the announce line and every recognizable phase (systemMessage); W only asks Claude for the rest |
-| Phases 2 and 3 shown twice | The hook's own messages reach the transcript later than the next tool call | hook counts earlier Skill/Codex tool calls as shown, excluding the current `tool_use_id` |
+| Phases 2 and 3 shown twice | The transcript is written with a delay, so quick or parallel tool calls (e.g. TDD + subagent-driven-development from one response) cannot see each other's hook messages there | hook keeps the last shown phase per session in `$TMPDIR/crosscheck-hook/<session>.phase`, guarded by a `mkdir` lock |
+| Phase 6 missing although Codex ran | Earlier fix counted tool calls in the transcript as "shown"; the Codex command runs in the background and its hook had not fired yet | only real hook messages, Claude's banners and the state file count as shown; a missing 6 is filled in without "skipped" when Codex ran; late hook calls never step back (except 8 after 9) |
+| Phase 2 shown twice (Claude + hook) | Claude printed `Phase 2 · condensed` and the hook filled it in too | hook alone fills in a condensed phase 2; W tells Claude not to print it |
 | Phases 7–10 missing when Codex found nothing | No skill or Codex call happens in those phases | hook shows phase 10 (and 7–9 as skipped) at the final `git diff --cached --stat` after the Codex review |
 | Permission prompts or denials when the phase is written to a file | Claude Code treats files under `~/.claude/` as sensitive | status reads phase lines from the transcript; never write state files (W, Phase display) |
 | Phase 9 shown as phase 6 | The fix-check prompt itself contains the word "review" | prompts start with `crosscheck phase 6` / `crosscheck phase 9`; hook checks 9 first |
@@ -62,6 +67,9 @@ The hook and the status line find their way by these exact strings. Change them 
 - `crosscheck phase 6` / `crosscheck phase 9` (first line of the Codex prompts)
 - `crosscheck hook: the user has been shown` (hook note to Claude)
 - `crosscheck version:` (SessionStart context line)
+- `git diff --cached --stat` (the phase-10 staging check in the skill: the hook shows phase 10 when it sees this command after the Codex review)
+
+The hook's state file `$TMPDIR/crosscheck-hook/<session id>.phase` (last phase shown, `mkdir` lock beside it) is what prevents duplicate phase lines; the transcript alone is written too late for that.
 
 ## Checking a fix
 

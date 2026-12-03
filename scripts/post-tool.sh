@@ -15,6 +15,22 @@ input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input")
 transcript=$(jq -r '.transcript_path // empty' <<<"$input")
 tool_use_id=$(jq -r '.tool_use_id // empty' <<<"$input")
+session_id=$(jq -r '.session_id // empty' <<<"$input")
+
+# The last phase shown, per session, in a state file. Claude Code writes the transcript with a
+# delay, so two quick (or parallel) tool calls cannot see each other's messages there; the lock
+# serializes the hook calls of one session. Hooks may write files without permission prompts.
+state_dir="${TMPDIR:-/tmp}/crosscheck-hook"
+state_file="$state_dir/${session_id:-unknown}.phase"
+lock_dir="$state_file.lock"
+lock() {  # give up waiting after about 2 s and treat the lock as stale
+  mkdir -p "$state_dir"
+  for _ in $(seq 1 40); do
+    mkdir "$lock_dir" 2>/dev/null && { trap 'rmdir "$lock_dir" 2>/dev/null' EXIT; return 0; }
+    sleep 0.05
+  done
+  rm -rf "$lock_dir"; mkdir "$lock_dir" 2>/dev/null; trap 'rmdir "$lock_dir" 2>/dev/null' EXIT
+}
 
 emit() {  # $1 = message shown to the user, $2 = context for Claude
   jq -n --arg msg "$1" --arg ctx "$2" \
@@ -26,6 +42,8 @@ case "$tool" in
   Skill)
     skill=$(jq -r '.tool_input.skill // empty' <<<"$input")
     if [ "$skill" = "crosscheck:workflow" ]; then
+      lock; echo 1 > "$state_file"
+      find "$state_dir" -name '*.phase' -mtime +2 -delete 2>/dev/null
       plugin_root="${CLAUDE_PLUGIN_ROOT:-${0%/scripts/*}}"
       version=$(jq -r '.version // "unknown"' "$plugin_root/.claude-plugin/plugin.json" 2>/dev/null)
       emit "🔁 Using crosscheck:workflow v$version
@@ -42,21 +60,17 @@ esac
 
 # Only during an active crosscheck run: loaded in this session and not yet ended by the done marker.
 [ -n "$transcript" ] && [ -f "$transcript" ] || exit 0
-# Earlier steps count as "on screen" too: Claude Code may write the hook's own messages to the
-# transcript later than the next tool call, so the tool calls themselves are the reliable record.
+lock
+# Active run (load without a later done marker), whether the Codex review ran, and the last phase
+# line in the transcript (hook messages and Claude's own banners). Tool calls are not counted as
+# "shown": the state file below records what the hook really showed.
 state=$(jq -R -r --arg cur "$tool_use_id" '
   fromjson? |
   if .type == "assistant" then
     .message.content[]? |
     if .type == "tool_use" and .id == $cur then empty
-    elif .type == "tool_use" and .name == "Skill" then
-      (if .input.skill == "crosscheck:workflow" then "START" else "SKILL\t" + (.input.skill // "") end)
-    elif .type == "tool_use" and .name == "Bash" then
-      (.input.command // "") as $c
-      | if ($c | test("crosscheck phase 9")) then "SEEN\t9"
-        elif ($c | test("crosscheck phase 6|(CODEX_COMPANION\"?|codex-companion\\.mjs\"?) +(adversarial-)?review")) then "CODEX"
-        elif ($c | test("(CODEX_COMPANION\"?|codex-companion\\.mjs\"?) +setup")) then "SEEN\t6"
-        else empty end
+    elif .type == "tool_use" and .name == "Skill" and .input.skill == "crosscheck:workflow" then "START"
+    elif .type == "tool_use" and .name == "Bash" and ((.input.command // "") | test("crosscheck phase 6|(CODEX_COMPANION\"?|codex-companion\\.mjs\"?) +(adversarial-)?review")) then "CODEX"
     elif .type == "text" then
       (if (.text | contains("✔ crosscheck · done")) then "DONE" else empty end),
       (.text | [scan("▶ crosscheck · Phase ([0-9]+)/10")] | last // empty | "SEEN\t" + .[0])
@@ -64,25 +78,12 @@ state=$(jq -R -r --arg cur "$tool_use_id" '
   elif .type == "attachment" and .attachment.type == "hook_system_message" then
     (.attachment.content // "" | tostring | [scan("▶ crosscheck · Phase ([0-9]+)/10")] | last // empty | "SEEN\t" + .[0])
   else empty end' "$transcript" 2>/dev/null \
-  | awk -F'\t' '
-      function skillphase(s) {
-        if (s == "superpowers:brainstorming") return 1
-        if (s == "superpowers:writing-plans") return 2
-        if (s ~ /^superpowers:(test-driven-development|subagent-driven-development|executing-plans)$/) return codex ? 8 : 3
-        if (s == "superpowers:requesting-code-review") return 4
-        if (s == "superpowers:receiving-code-review") return codex ? 7 : 4
-        if (s == "superpowers:verification-before-completion") return codex ? 8 : 5
-        if (s == "superpowers:finishing-a-development-branch") return 10
-        return 0
-      }
-      $1=="START"{active=1; codex=0; seen=1}
-      $1=="DONE"{active=0}
-      $1=="CODEX"{codex=1; seen=6}
-      $1=="SEEN"{seen=$2}
-      $1=="SKILL"{p=skillphase($2); if (p) seen=p}
-      END{printf "%d\t%d\t%d\n", active, codex, seen}')
+  | awk -F'\t' '$1=="START"{active=1; codex=0; seen=1} $1=="DONE"{active=0} $1=="CODEX"{codex=1} $1=="SEEN"{seen=$2}
+                END{printf "%d\t%d\t%d\n", active, codex, seen}')
 IFS=$'\t' read -r active codex_ran last_seen <<<"$state"
 [ "$active" = "1" ] || exit 0
+shown=$(cat "$state_file" 2>/dev/null); case "$shown" in ''|*[!0-9]*) shown=0 ;; esac
+[ "$shown" -gt "$last_seen" ] && last_seen=$shown   # the transcript may lag behind the state file
 
 phase=""
 if [ "$tool" = "Skill" ]; then
@@ -115,6 +116,8 @@ fi
 [ -n "$phase" ] || exit 0
 n=${phase%%/*}
 [ "$n" = "$last_seen" ] && exit 0   # this phase is already on screen (from the hook or from Claude)
+# Never step back (a late hook call, e.g. of a background command), except phase 8 after 9: a second fix round.
+[ "$n" -lt "$last_seen" ] && ! { [ "$n" = 8 ] && [ "$last_seen" = 9 ]; } && exit 0
 
 # Phases passed over since the last one on screen: 2 after 1 is a plan condensed into the
 # design, anything else was skipped.
@@ -122,11 +125,13 @@ names=("" "Design" "Plan" "Implement" "Superpowers review" "Verify" "Codex revie
 msg=""
 if [ "$n" -gt $((last_seen + 1)) ]; then
   for ((i = last_seen + 1; i < n; i++)); do
+    if [ "$i" = 6 ] && [ "$codex_ran" = "1" ]; then msg+="▶ crosscheck · Phase 6/10 Codex review"$'\n'; continue; fi
     [ "$i" = 2 ] && [ "$last_seen" = 1 ] && note="condensed" || note="skipped"
     msg+="▶ crosscheck · Phase $i/10 ${names[$i]} · $note"$'\n'
   done
 fi
 msg+="▶ crosscheck · Phase $phase"
+echo "$n" > "$state_file"
 
 emit "$msg" \
      "crosscheck hook: the user has been shown: ${msg//$'\n'/ | }. Do not repeat these lines."
