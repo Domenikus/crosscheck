@@ -36,6 +36,8 @@ Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`,
 | Posting the Jira decisions comment without showing the draft (also after a blanket "approved up front, don't ask"), or editing an older one | Draft in phase 10, post with `addOrEditJiraIssueComment` only after the user's go-ahead for that draft; otherwise report "not posted (no approval)"; a re-run posts a new comment | W, Decision log; rule 7 exception |
 | Decisions reconstructed at the end and some missing | Record each user decision as it happens, from phase 1 on | W, Decision log |
 | Jira decisions comment names AI tools, the workflow or the advisor, or is not in English | Developer's own note in English; leave out process decisions; say "review" instead of naming the reviewer | W, Decision log; rule 6 |
+| Review ignores the Jira story, or flags code that follows a documented decision | Whenever a story key or link is given, read the story, its comments and the `Decisions for <KEY>` comment; unmet acceptance criteria and contradictions are findings, followed decisions are not | R, section 2 |
+| Codex review in phase 6 ignores the decisions | Codex cannot read Jira: the phase-6 prompt carries the decision log | W, Phase 6 prompt |
 | Reading Jira or Bitbucket through tokens, REST, scripts or IDE plugins | Only through the claude.ai Atlassian connector | W, rule 7; PC, Access; `skills/pr-comments/references/bitbucket.md` |
 
 ## Found in test runs

@@ -88,7 +88,7 @@ CODEX_COMPANION=$(ls ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-
 
 ### Phase 6: Codex review
 
-Scope: normally `the uncommitted changes of this working tree (staged, unstaged and untracked files) compared with HEAD`; for work committed on a feature branch `git diff <main branch>...HEAD` (the branch PRs target). Leave out the baseline paths and the plans and specs. `<base directory>` is this skill's base directory, shown when it loaded.
+Scope: normally `the uncommitted changes of this working tree (staged, unstaged and untracked files) compared with HEAD`; for work committed on a feature branch `git diff <main branch>...HEAD` (the branch PRs target). Leave out the baseline paths and the plans and specs. Codex cannot read Jira, so pass the decision log in the prompt. `<base directory>` is this skill's base directory, shown when it loaded.
 
 ```bash
 REVIEW_SKILL="<base directory>/../review/SKILL.md"
@@ -103,6 +103,7 @@ The scope is given here, so skip section 1 of the instructions.
 
 Scope: <scope>
 Leave out these paths, they are not part of the change: <baseline paths; plan/spec paths>
+Documented decisions (Jira <KEY>): <the decision log so far, one per line, or "none">
 
 Review instructions (crosscheck:review):
 EOF

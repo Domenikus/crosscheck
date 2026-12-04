@@ -31,6 +31,14 @@ The repository's conventions decide what counts as a guideline violation. Before
 
 Where the repository has no written rules for an area, judge by the surrounding code and general good practice, and say so in the finding.
 
+**The Jira story.** Whenever a Jira story is given (a key or link from the user, or a key in the branch name, PR title or description), read it before judging the diff, through the claude.ai Atlassian connector, read-only: `getJiraIssue` with the key or link (summary, description, acceptance criteria), `listJiraIssueComments` (clarifications, and comments headed `Decisions for <KEY>`, which record what the developer decided during the work), and linked Confluence specs with `getConfluenceContent` when the story relies on them. If the review prompt already lists the documented decisions, use those. Then the story is a requirement:
+
+- Behavior that contradicts the story, an acceptance criterion or a documented decision is a finding; cite it.
+- An acceptance criterion with no matching change is a finding (missing implementation or test).
+- Code that follows a documented decision is not a finding for that reason alone; if the decision itself causes a bug or a risk, report it and cite the decision.
+- Changes the story does not cover: mention them as scope questions, not as bugs.
+- Name the story (and the decisions comment, if any) in the scope line at the top. Without the connector, review without the story and say so.
+
 ## 3. Review priorities
 
 1. Functional bugs and regressions (including security and data-safety issues)
