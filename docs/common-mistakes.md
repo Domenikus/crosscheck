@@ -2,7 +2,7 @@
 
 Maintainer reference. This file lives outside `skills/`, so Claude Code never loads it into a session: it costs no tokens. Open it when a crosscheck run behaves wrongly, find the symptom, and fix the place named in "Where it is enforced".
 
-Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`, **PC** = `skills/pr-comments/SKILL.md`, **hook** = `scripts/post-tool.sh`, **start** = `scripts/session-start.sh`, **status** = `scripts/statusline.sh`.
+Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`, **PC** = `skills/pr-comments/SKILL.md`, **D** = `skills/demo/SKILL.md` (browser details in `skills/demo/references/browser.md`), **hook** = `scripts/post-tool.sh`, **start** = `scripts/session-start.sh`, **status** = `scripts/statusline.sh`.
 
 ## Workflow rules
 
@@ -38,6 +38,16 @@ Locations: **W** = `skills/workflow/SKILL.md`, **R** = `skills/review/SKILL.md`,
 | Jira decisions comment names AI tools, the workflow or the advisor, or is not in English | Developer's own note in English; leave out process decisions; say "review" instead of naming the reviewer | W, Decision log; rule 6 |
 | Review ignores the Jira story, or flags code that follows a documented decision | Whenever a story key or link is given, read the story, its comments and the `Decisions for <KEY>` comment; unmet acceptance criteria and contradictions are findings, followed decisions are not | R, section 2 |
 | Codex review in phase 6 ignores the decisions | Codex cannot read Jira: the phase-6 prompt carries the decision log | W, Phase 6 prompt |
+| Demo: Claude marks a step ok, or ends with "everything works" | Only the user's answer is a verdict; the `→` line reports what is on screen without judging it | D, Ground rules; D, Steps |
+| Demo: clicking on before the verdict in step-by-step pace | End the message after each step and wait; "let me look" means do nothing | D, Steps |
+| Demo: starting without the script or the pace question | Show the script with the pace question (step by step / all at once), start only after the go | D, Demo script |
+| Demo: asking for verdicts between steps in all-at-once pace | Leave out `Your verdict?`, ask for all verdicts after the last step; still stop at login, error pages and unexpected dialogs | D, Steps |
+| Demo shows only part of the new functionality (a fixed number of steps) | The whole happy path of every new or changed feature; error messages and edge cases only when the story asks, others offered as optional steps | D, Demo script |
+| Demo: working out or asking how to start the app again in every session | Use the saved run note from the persistent memory; after a start that needed searching or asking, offer in the summary to save one (memory only, never the repository, never credentials); an outdated note is reported and updated, not followed blindly | D, Start the app: "Remember how to run it" |
+| Demo steps written from the code, so the demo can only confirm it | Steps from the story's acceptance criteria or the task; from the diff only when nothing else exists, and say so | D, Demo script |
+| Demo runs a start command that migrates, reseeds, rebuilds or touches a shared environment | Ask first; data changes only on a local database, marked `DEMO_` | D, Start the app; D, Ground rules |
+| Demo in an invisible (headless) browser, or Claude closing the user's browser | Visible window required, otherwise manual steps; never close a browser Claude did not open | D, Browser; browser.md |
+| `✔ crosscheck · done` printed before the demo, or phase lines printed for demo fixes | Done marker after the demo and its fixes; demo fixes stay in phase 10 (the hook never steps back) | W, Phase display; W, Phase 10 |
 | Reading Jira or Bitbucket through tokens, REST, scripts or IDE plugins | Only through the claude.ai Atlassian connector | W, rule 7; PC, Access; `skills/pr-comments/references/bitbucket.md` |
 
 ## Found in test runs
@@ -57,6 +67,9 @@ Problems seen in real headless runs, with their cause and the fix that is in pla
 | `codex: not found` / Codex "not ready" in IDE sessions | IDE-launched sessions lack `/opt/homebrew/bin` on `PATH` | W, Codex setup block exports the usual Codex locations in every command |
 | `unexpected EOF while looking for matching '` | A here-doc inside `$(...)` breaks in macOS's bash 3.2 when the text contains an apostrophe | comment bodies go through a temp file (`skills/pr-comments/references/*.md`) |
 | Bitbucket comments without line, reply parent or resolved state | The Atlassian connector drops these fields unless asked, even with `view: "full"` | `references/bitbucket.md` lists the explicit `responseFields` |
+| Demo: `Browser is already in use for <profile>` | Another session's Playwright MCP holds the persistent browser profile | the skill hands over manual steps and leaves the other browser alone; for headless tests use a separate `--isolated` MCP config (`--mcp-config … --strict-mcp-config`) |
+| Headless test run (`claude -p`) never ends, or wakes up again after the server is stopped | A background server started by Claude keeps the run open; stopping it re-invokes Claude with the task notification | wait for the first `"type":"result"` line in the stream, then stop the server and ignore later output |
+| Demo screenshot `demo-step1.png` appears in the repository root | Playwright MCP resolves a bare `filename` against the working directory, not its `--output-dir` | browser.md: always an absolute path outside the repository |
 | crosscheck fails to load: dependency "superpowers" not installed | A claude.ai-synced superpowers copy does not satisfy a marketplace dependency and blocks the auto-install | install `superpowers@claude-plugins-official` explicitly, or set `"syncClaudeAiPlugins": false` |
 
 ## Do not break
@@ -85,3 +98,4 @@ The hook's state file `$TMPDIR/crosscheck-hook/<session id>.phase` (last phase s
   ```
 
   Check: phase lines 1–10 in order (hook `hook_system_message` attachments in the session transcript plus Claude's text), the skills invoked, the three required lines in every subagent prompt, the Codex prompt marker and scope, `git status --short` (only task files staged, nothing committed), and no AI names in the changed files. One run costs about 1–1.50 $.
+- **Demo:** a temp repo with a small static page, an uncommitted change and a `CLAUDE.md` start command (`python3 -m http.server <port>`). Three headless runs: "show me the change in the browser" (expect the script and the pace question, no browser action); "… go step by step, start right away" (expect one step block with a screenshot, then the turn ends at `Your verdict?`); "… run all steps at once …" (expect all step blocks without verdict lines and one closing verdict request). About 0.20–0.35 $ per run.

@@ -40,7 +40,7 @@ These override any superpowers skill, plan or template.
 | 7 | Triage | `superpowers:receiving-code-review` |
 | 8 | Fix + re-verify | `test-driven-development`, `verification-before-completion` |
 | 9 | Codex fix check | `codex-companion task`, read-only |
-| 10 | Finish | report; `finishing-a-development-branch` only if asked |
+| 10 | Finish | report; offer `crosscheck:demo` when the change is visible in the UI; `finishing-a-development-branch` only if asked |
 
 - **Invoke the skills, don't imitate them:** load each phase's skill with the Skill tool and follow it. Phases 3, 4 and 5 always invoke theirs, also for small tasks; phase 3 invokes `superpowers:test-driven-development` itself, also when subagents implement. Only when the user calls the task small may phases 1 and 2 be condensed without their skills.
 - **Two reviews, in order:** superpowers first (per-task reviews in phase 3, whole change in phase 4), its findings fixed, then Codex. Codex never replaces it, and `crosscheck:review` is not used for phase 4.
@@ -69,7 +69,7 @@ Print the rest yourself, on a line of its own, exactly in this form: `**▶ cros
 
 If no hook note arrives after this skill loads, print `**🔁 Using crosscheck:workflow v<version>**` yourself as the first line (version from the `crosscheck version:` context line, else `jq -r .version "<base directory>/../../.claude-plugin/plugin.json"`) and all phase lines.
 
-End the phase-10 report, or the message where the user stops the workflow, with `**✔ crosscheck · done**` as the last line; print no phase lines after it. The status line reads these lines from the transcript: never write state files.
+End the last message of phase 10 (after the report, or after the demo and its fixes), or the message where the user stops the workflow, with `**✔ crosscheck · done**` as the last line; print no phase lines after it. Demo fixes run inside phase 10: print no phase lines for them. The status line reads these lines from the transcript: never write state files.
 
 ## Codex (phases 6 and 9)
 
@@ -150,4 +150,8 @@ All FIXED, disputes ACCEPTED, nothing new → phase 10. NOT or PARTIALLY FIXED, 
 
 ## Phase 10: Finish
 
-Run the rule-5 check, then report: what was built; the staged files (`git diff --cached --stat`), plans and specs left untracked, pre-existing changes left unstaged; verification evidence; superpowers findings and their handling; whether the advisor was on and where it was consulted; Codex findings with verdicts and the fix-check result per finding (or "Not reviewed by Codex"); the decisions comment (draft shown for approval, posted with link, or not posted and why); what is open. Then ask whether to post the decisions comment and whether to commit, push or open a PR, and use `finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.
+Run the rule-5 check, then report: what was built; the staged files (`git diff --cached --stat`), plans and specs left untracked, pre-existing changes left unstaged; verification evidence; superpowers findings and their handling; whether the advisor was on and where it was consulted; Codex findings with verdicts and the fix-check result per finding (or "Not reviewed by Codex"); the decisions comment (draft shown for approval, posted with link, or not posted and why); what is open; the demo (not offered, declined, all steps ok, or open findings).
+
+**Demo.** When the change is visible in the UI, offer `crosscheck:demo` after the report; start it only on a yes. Each `not ok` is a finding: verify it as in phase 7, fix it (regression test where possible), `verification-before-completion`, stage (rule 5), run the Codex fix check with the phase-9 prompt (keep its first line; replace the intro with "The user found the problems below in a manual demo of the working-tree changes."), then re-show only the failed steps. At most two rounds, then report what is open. The report that offers the demo has no done marker; print it after the user declines, or after the last demo round.
+
+Then ask whether to post the decisions comment and whether to commit, push or open a PR, and use `finishing-a-development-branch` (or the repo's own ticket-runner skill) only after the user says so.

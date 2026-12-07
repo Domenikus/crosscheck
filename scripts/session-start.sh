@@ -8,6 +8,7 @@ For every coding task (any change to code or tests), invoke the Skill "crosschec
 Not for questions, research, config or docs-only changes.
 Reviewing existing changes (branch, pull/merge request, diff, working tree): invoke the Skill "crosscheck:review".
 Answering or handling review comments on a pull/merge request: invoke the Skill "crosscheck:pr-comments".
+Showing a change in the running app so the user can check it (demo, "show me in the browser"): invoke the Skill "crosscheck:demo".
 </IMPORTANT>'
 
 # Plugin version from plugin.json (single source of truth), announced when the skill starts.
