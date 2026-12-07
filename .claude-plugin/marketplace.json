@@ -7,7 +7,7 @@
     {
       "name": "crosscheck",
       "source": "./",
-      "description": "Superpowers builds and reviews every code change, Codex reviews it a second time and checks the fixes; review, PR-comment and browser-demo skills; phase shown in the status line"
+      "description": "Superpowers builds and reviews every code change, Codex reviews it a second time and checks the fixes; review, UI-review, PR-comment and browser-demo skills; phase shown in the status line"
     }
   ],
   "description": "crosscheck: a two-reviewer development workflow for Claude Code"

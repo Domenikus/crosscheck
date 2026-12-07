@@ -10,7 +10,7 @@ Show the user the change in the running app, in a browser window they can see, s
 ## Ground rules
 
 - **The user judges.** Claude never marks a step ok, never summarizes "everything works", and never counts anything but the user's answer as a verdict.
-- **Show, don't fix.** No code changes during the demo. Inside `crosscheck:workflow` the findings go back to its phase 10; standalone they are only reported.
+- **Show, don't fix.** No code changes during the demo. Inside `crosscheck:workflow` the findings go back to its phase 12; standalone they are only reported.
 - **Credentials:** never read, type or print them. The user logs in in the window, unless the repository documents a mechanism that keeps the values out of the conversation.
 - **Jira and Confluence** only through the claude.ai Atlassian connector, read-only.
 - **Data:** a step may create or change data only on a local database. Tell local from shared by the repository docs or the compose service names, or by reading only the host setting (for example `grep -E '^DB_HOST=' .env`), never a whole env file; when unsure, ask. Mark what a step creates with `DEMO_` (name or free-text field) and keep a list. On a shared database, production, or when unsure where the data goes: do not run the step; describe it for the user to do, or skip it.
@@ -36,23 +36,13 @@ Start only after the user's go. Apply their changes first. If they say go withou
 
 ## 2. Start the app
 
-Find how the app runs, first hit wins:
-
-1. what the user named (URL, environment, command);
-2. a saved run note for this project in your persistent memory (see "Remember how to run it");
-3. the repository's own instructions and skills: `CLAUDE.md`, `AGENTS.md`, README, and project skills for running, local setup or UI review;
-4. the usual start for the stack (`docker compose up -d`, `npm run dev`, …): propose the command and run it only after the user's yes; only a plainly read-only static file server (`python3 -m http.server`) may start without asking;
-5. ask the user.
-
-If it already runs, use it. Start long-running servers in the background. Never run, without asking, a command that migrates a database, resets or seeds data, rebuilds or removes containers, or works against a shared environment.
+Find and start the app as `../../references/project-memory.md` (relative to this skill's base directory) describes: what the user named, the saved note in your persistent memory, the repository's instructions and skills, the usual start (risky commands only after a yes), then ask.
 
 **Served code.** The app must show the current working tree. If the repository says how to check that (a served-copy or build check), do it. Otherwise say once: `served copy unverified`, and keep in mind that a `not ok` may come from an old build or a missing upload. Check that the needed migrations and frontend builds are in place when the repository says how. Repeat these checks before every re-show after fixes.
 
-**Remember how to run it.** When the start needed searching, trial or asking, or a saved run note no longer worked (say so, do not follow it blindly), offer in the summary to save or update one run note for this project in your persistent memory (Claude Code's auto memory, one memory file, type `reference`). Only on a yes; without a persistent memory, say so and skip it. The note holds: start command and where to run it, app URL, login method (never credentials or where they are stored beyond a file name the repository documents), how to check that the served code is current, whether the database is local or shared, whether outgoing mails, pushes or calls are caught, and browser notes (for example a headless or locked browser). Never write it to the repository.
-
 ## 3. Browser
 
-Read `references/browser.md` in this skill's folder: it says how to find a working browser tool, keep the window visible, handle the login, dialogs and screenshots.
+Read `../../references/browser.md` (relative to this skill's base directory): it says how to find a working browser tool, keep the window visible, handle the login, dialogs and screenshots.
 
 The user must see the window. If no browser tool works, or only an invisible (headless) one: say so, give the script as manual steps, and stop.
 
@@ -70,7 +60,7 @@ Your verdict? ok / not ok, because …
 
 - **Step by step:** after each step, end the message and wait. Nothing happens in the browser until the user answers.
 - **All at once:** leave out the `Your verdict?` line, go on to the next step, and after the last one ask for all verdicts in one message (`<step>: ok / not ok, because …`).
-- **In both paces, stop and ask** at a login page, an error page, an unexpected native dialog, or a certificate warning for a host that is not local (`references/browser.md`); do not work around them.
+- **In both paces, stop and ask** at a login page, an error page, an unexpected native dialog, or a certificate warning for a host that is not local (`../../references/browser.md`); do not work around them.
 - **An answer that is not a verdict** (a question, "wait", "hmm", "show me again") counts as neither ok nor not ok: answer it, redo the step, or wait, then ask for the verdict again. "let me look" means: do nothing until they answer. In all-at-once pace, ask again for every step left without a verdict.
 - The `→` line reports what is on screen, without judging it ("the count shows 1", not "works").
 
@@ -86,6 +76,6 @@ Then:
 - **Findings:** every `not ok`, with the step, the URL, what the user expected and saw, and the screenshot path.
 - **Data:** the `DEMO_` records created; ask before deleting them.
 - **Not shown:** steps skipped or handed to the user, and why; `served copy unverified` if it applies.
-- **Run note:** the offer to save or update it, when "Remember how to run it" applies.
+- **Run note:** the offer to save or update the project memory note, when `../../references/project-memory.md` says so.
 
-Standalone, end here: the user decides what to do with the findings. Inside `crosscheck:workflow`, hand the findings back to its phase 10. A re-show after fixes runs only the failed steps, in the pace the user picked unless they say otherwise.
+Standalone, end here: the user decides what to do with the findings. Inside `crosscheck:workflow`, hand the findings back to its phase 12. A re-show after fixes runs only the failed steps, in the pace the user picked unless they say otherwise.
